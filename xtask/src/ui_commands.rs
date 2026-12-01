@@ -140,6 +140,11 @@ fn split_top_level_tuples(body: &str) -> Result<Vec<&str>, String> {
         if i >= bytes.len() {
             break;
         }
+        // The desktop enables these features even when the headless CLI leaves them off.
+        if body[i..].starts_with("#[cfg(feature = ") {
+            i = find_matching_bracket(body, i + 1).ok_or_else(|| format!("{SOURCE}: unclosed cfg attribute in UI_COMMANDS"))? + 1;
+            continue;
+        }
         if bytes[i] != b'(' {
             return Err(format!("{SOURCE}: expected `(` in UI_COMMANDS, found {:?}", body[i..].chars().take(20).collect::<String>()));
         }
@@ -448,6 +453,21 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         assert_eq!(entries.len(), 2);
         assert!(matches!(entries[0].id, IdExpr::Path(_)));
         assert_eq!(entries[0].params, "{importer: \"plugin.<id>\"}");
+        assert_eq!(entries[1].id, IdExpr::Lit("app.language".into()));
+    }
+
+    #[test]
+    fn retains_feature_gated_desktop_commands() {
+        let src = r#"
+pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
+    #[cfg(feature = "plugins")]
+    ("file.openWith", "Open With", "", "{}"),
+    ("app.language", "Interface Language", "Cmd+L", "{}"),
+];
+"#;
+        let entries = parse_ui_commands(src).unwrap();
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].id, IdExpr::Lit("file.openWith".into()));
         assert_eq!(entries[1].id, IdExpr::Lit("app.language".into()));
     }
 
