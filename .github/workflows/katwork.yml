@@ -38,9 +38,11 @@ jobs:
       - name: The plug-in and script items are hidden, with the gates off
         # One test binary (the UI library); fail if it ran no test.
         env:
-          # Keep compilation of the UI test binary within the runner's memory limit.
+          # Reduce peak memory when compiling the UI test binary.
+          CARGO_BUILD_JOBS: '1'
           CARGO_PROFILE_TEST_OPT_LEVEL: '0'
           CARGO_PROFILE_TEST_DEBUG: '0'
+          CARGO_PROFILE_TEST_CODEGEN_UNITS: '256'
         run: |
           set -o pipefail
           cargo test --locked -p vectorcraft-ui-egui --no-default-features --features bundled-fonts,interface-fonts --lib katwork_hidden 2>&1 | tee katwork-hidden-test.log
