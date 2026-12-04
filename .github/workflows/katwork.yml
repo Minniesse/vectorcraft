@@ -11,15 +11,19 @@ permissions:
 
 jobs:
   no-marks:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","agentos"]') || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          clean: true
       - run: bash scripts/check-no-marks.sh --self-test
       - run: bash scripts/check-no-marks.sh
   katwork-profile:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","agentos"]') || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          clean: true
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           toolchain: 1.97.1
@@ -33,6 +37,12 @@ jobs:
           grep -E 'test result: ok\. 4 passed; 0 failed' katwork-profile-test.log
       - name: The plug-in and script items are hidden, with the gates off
         # One test binary (the UI library); fail if it ran no test.
+        env:
+          # Reduce peak memory when compiling the UI test binary.
+          CARGO_BUILD_JOBS: '1'
+          CARGO_PROFILE_TEST_OPT_LEVEL: '0'
+          CARGO_PROFILE_TEST_DEBUG: '0'
+          CARGO_PROFILE_TEST_CODEGEN_UNITS: '256'
         run: |
           set -o pipefail
           cargo test --locked -p vectorcraft-ui-egui --no-default-features --features bundled-fonts,interface-fonts --lib katwork_hidden 2>&1 | tee katwork-hidden-test.log
